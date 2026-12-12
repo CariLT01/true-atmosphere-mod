@@ -45,10 +45,17 @@ final class SkyConfig {
         changed |= fill(root, "starSizeVariation", AtmosphereSettings.starSizeVariation);
         changed |= fill(root, "minimumStarSize", AtmosphereSettings.minimumStarSize);
         changed |= fillBoolean(root, "betterCloudsTint", AtmosphereSettings.betterCloudsTint);
+        changed |= fillBoolean(root, "worldLightTint", AtmosphereSettings.worldLightTint);
+        changed |= fill(root, "worldLightStrength", AtmosphereSettings.worldLightStrength);
 
         apply(root);
         ModInfo.LOGGER.info("Sky config: {} (geometry {}, {} stars)", file, AtmosphereSettings.skyMode,
                 AtmosphereSettings.starCount);
+        //? if mc >= 1.21.2 && mc < 26.1 {
+        if (AtmosphereSettings.worldLightTint) {
+            ModInfo.LOGGER.warn("World light tint has no lightmap hook on this Minecraft version, so the world keeps the vanilla light colour");
+        }
+        //?}
 
         if (changed || !exists) {
             write(file, root);
@@ -82,6 +89,8 @@ final class SkyConfig {
             AtmosphereSettings.starSizeVariation = clamp(root.get("starSizeVariation").getAsFloat(), 0.0F, 10.0F);
             AtmosphereSettings.minimumStarSize = clamp(root.get("minimumStarSize").getAsFloat(), 0.0F, 10.0F);
             AtmosphereSettings.betterCloudsTint = root.get("betterCloudsTint").getAsBoolean();
+            AtmosphereSettings.worldLightTint = root.get("worldLightTint").getAsBoolean();
+            AtmosphereSettings.worldLightStrength = clamp(root.get("worldLightStrength").getAsFloat(), 0.0F, 2.0F);
         } catch (RuntimeException e) {
             ModInfo.LOGGER.warn("Malformed config value, keeping the defaults", e);
         }

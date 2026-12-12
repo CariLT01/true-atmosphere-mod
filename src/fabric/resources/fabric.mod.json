@@ -21,6 +21,12 @@
       "config": "trueatmosphere.sky.mixins.json",
       "environment": "client"
     },
+//? if mc == 1.21.1 || mc >= 26.1 {
+    {
+      "config": "trueatmosphere.light.mixins.json",
+      "environment": "client"
+    },
+//?}
     {
       "config": "trueatmosphere.compat.mixins.json",
       "environment": "client"

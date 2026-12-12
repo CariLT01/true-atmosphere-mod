@@ -1,9 +1,14 @@
 package com.carilt01.trueatmosphere;
 
+import com.mojang.logging.LogUtils;
+
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import org.slf4j.Logger;
+
 public class Config {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.IntValue STAR_COUNT = BUILDER
@@ -26,6 +31,14 @@ public class Config {
             .comment("Experimental: Tint clouds from Better Clouds with this mod's prebaked data")
             .define("betterCloudsTint", false);
 
+    public static final ModConfigSpec.BooleanValue WORLD_LIGHT_TINT = BUILDER
+            .comment("Experimental: tint the world's sky light with the colour of the baked sky")
+            .define("worldLightTint", false);
+
+    public static final ModConfigSpec.DoubleValue WORLD_LIGHT_STRENGTH = BUILDER
+            .comment("How far the sky light moves towards that colour: 0 is white, 1 is the exact baked colour, 2 a stronger push that keeps the hue.")
+            .defineInRange("worldLightStrength", 1.5, 0.0, 2.0);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static void apply() {
@@ -34,6 +47,13 @@ public class Config {
         AtmosphereSettings.starSizeVariation = STAR_SIZE_VARIATION.get().floatValue();
         AtmosphereSettings.minimumStarSize = STAR_MIN_SIZe.get().floatValue();
         AtmosphereSettings.betterCloudsTint = BETTER_CLOUDS_TINT.get();
+        AtmosphereSettings.worldLightTint = WORLD_LIGHT_TINT.get();
+        AtmosphereSettings.worldLightStrength = WORLD_LIGHT_STRENGTH.get().floatValue();
+        //? if mc >= 1.21.2 && mc < 26.1 {
+        if (AtmosphereSettings.worldLightTint) {
+            LOGGER.warn("World light tint has no lightmap hook on this Minecraft version, so the world keeps the vanilla light colour");
+        }
+        //?}
     }
 
     public static void onLoad(ModConfigEvent event) {

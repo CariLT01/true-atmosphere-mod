@@ -20,6 +20,13 @@ message SkyTable {
   float hemisphere_rows = 5;
   float degrees_per_sun_step = 6;
   repeated float display = 7;
+  // The sky's light on a flat, upward-facing surface, 3 floats per sun step:
+  // the cosine-weighted integral of the physical radiance over the upper
+  // hemisphere, in physical linear sRGB.  The world tint normalises it.
+  repeated float light = 8;
+  // The same light at the highest sun of the bake: the scene's white, which the
+  // world tint divides by so noon is neutral.
+  repeated float light_reference = 9;
 }
 
 message CloudTint {

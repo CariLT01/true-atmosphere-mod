@@ -35,6 +35,11 @@ Physically accurate atmosphere at vanilla performance!
 [[mixins]]
 config="trueatmosphere.compat.mixins.json"
 
+#? if mc == 1.21.1 || mc >= 26.1 {
+[[mixins]]
+config="trueatmosphere.light.mixins.json"
+#?}
+
 #? if mc >= 1.21.9 {
 [[mixins]]
 config="trueatmosphere.sky.mixins.json"

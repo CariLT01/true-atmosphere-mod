@@ -88,7 +88,7 @@ public abstract class FogRendererMixin {
         RenderSystem.setShaderFogColor(colour[0], colour[1], colour[2]);
     }
     //?} else if mc == 1.21.11 {
-    @Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "computeFogColor", at = @At("RETURN"))
     private void trueatmosphere$atmosphericFog(Camera camera, float partialTick, ClientLevel level,
             int renderDistance, float darkenWorldAmount, CallbackInfoReturnable<Vector4f> info) {
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
@@ -109,10 +109,13 @@ public abstract class FogRendererMixin {
         }
 
         Vector4f current = info.getReturnValue();
-        info.setReturnValue(new Vector4f(colour[0], colour[1], colour[2], current == null ? 1.0F : current.w));
+        if (current == null) {
+            return;
+        }
+        current.set(colour[0], colour[1], colour[2], current.w);
     }
     //?} else if mc >= 1.21.6 {
-    @Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "computeFogColor", at = @At("RETURN"))
     private void trueatmosphere$atmosphericFog(Camera camera, float partialTick, ClientLevel level,
             int renderDistance, float darkenWorldAmount, boolean isFoggy,
             CallbackInfoReturnable<Vector4f> info) {
@@ -134,10 +137,13 @@ public abstract class FogRendererMixin {
         }
 
         Vector4f current = info.getReturnValue();
-        info.setReturnValue(new Vector4f(colour[0], colour[1], colour[2], current == null ? 1.0F : current.w));
+        if (current == null) {
+            return;
+        }
+        current.set(colour[0], colour[1], colour[2], current.w);
     }
     //?} else {
-    @Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "computeFogColor", at = @At("RETURN"))
     private static void trueatmosphere$atmosphericFog(Camera camera, float partialTick, ClientLevel level,
             int renderDistance, float darkenWorldAmount, CallbackInfoReturnable<Vector4f> info) {
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
@@ -158,7 +164,10 @@ public abstract class FogRendererMixin {
         }
 
         Vector4f current = info.getReturnValue();
-        info.setReturnValue(new Vector4f(colour[0], colour[1], colour[2], current == null ? 1.0F : current.w));
+        if (current == null) {
+            return;
+        }
+        current.set(colour[0], colour[1], colour[2], current.w);
     }
     //?}
 }

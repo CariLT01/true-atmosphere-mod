@@ -33,15 +33,20 @@ public final class SkyLut {
     private static CloudTint tint;
 
     private final float[] display;
+    private final float[] light;
+    private final float[] lightReference;
 
     public final String variant;
     public final int sunSteps;
     public final int altitudeSamples;
     public final int azimuthSamples;
 
-    private SkyLut(String variant, float[] display, int sunSteps, int altitudeSamples, int azimuthSamples) {
+    private SkyLut(String variant, float[] display, float[] light, float[] lightReference, int sunSteps,
+            int altitudeSamples, int azimuthSamples) {
         this.variant = variant;
         this.display = display;
+        this.light = light;
+        this.lightReference = lightReference;
         this.sunSteps = sunSteps;
         this.altitudeSamples = altitudeSamples;
         this.azimuthSamples = azimuthSamples;
@@ -103,6 +108,42 @@ public final class SkyLut {
 
     public int stepOffset(int step) {
         return step * stepFloats();
+    }
+
+    public void lightColour(int step, int nextStep, float blend, float[] out) {
+        int a = step * 3;
+        int b = nextStep * 3;
+        if (this.light.length < Math.max(a, b) + 3) {
+            out[0] = 1.0F;
+            out[1] = 1.0F;
+            out[2] = 1.0F;
+            return;
+        }
+        out[0] = Mth.lerp(blend, this.light[a], this.light[b]);
+        out[1] = Mth.lerp(blend, this.light[a + 1], this.light[b + 1]);
+        out[2] = Mth.lerp(blend, this.light[a + 2], this.light[b + 2]);
+        for (int i = 0; i < 3; i++) {
+            out[i] = this.lightReference[i] > 0.0F ? out[i] / this.lightReference[i] : 1.0F;
+        }
+    }
+
+    public float lightPeak(int step, int nextStep, float blend) {
+        int a = step * 3;
+        int b = nextStep * 3;
+        if (this.light.length < Math.max(a, b) + 3) {
+            return 0.0F;
+        }
+        float red = Mth.lerp(blend, this.light[a], this.light[b]);
+        float green = Mth.lerp(blend, this.light[a + 1], this.light[b + 1]);
+        float blue = Mth.lerp(blend, this.light[a + 2], this.light[b + 2]);
+        return Math.max(red, Math.max(green, blue));
+    }
+
+    public float referencePeak() {
+        if (this.lightReference.length < 3) {
+            return 0.0F;
+        }
+        return Math.max(this.lightReference[0], Math.max(this.lightReference[1], this.lightReference[2]));
     }
 
     public void sample(float dirX, float dirY, float dirZ, int step, int nextStep, float blend, float[] out) {
@@ -176,7 +217,24 @@ public final class SkyLut {
         for (int i = 0; i < expected; i++) {
             display[i] = table.getDisplay(i);
         }
-        return new SkyLut(table.getVariant(), display, sunSteps, altitudes, azimuths);
+        int lightCount = table.getLightCount();
+        float[] light = new float[lightCount];
+        for (int i = 0; i < lightCount; i++) {
+            light[i] = table.getLight(i);
+        }
+        if (lightCount != 0 && lightCount != sunSteps * 3) {
+            throw new IOException("Sky table " + table.getVariant() + " holds " + lightCount
+                    + " light floats, expected " + (sunSteps * 3));
+        }
+        float[] reference = {1.0F, 1.0F, 1.0F};
+        if (table.getLightReferenceCount() >= 3
+                && table.getLightReference(0) > 0.0F && table.getLightReference(1) > 0.0F
+                && table.getLightReference(2) > 0.0F) {
+            for (int i = 0; i < 3; i++) {
+                reference[i] = table.getLightReference(i);
+            }
+        }
+        return new SkyLut(table.getVariant(), display, light, reference, sunSteps, altitudes, azimuths);
     }
 
     private static CloudTint cloudTint(SkyBakeProto.CloudTint source) {
