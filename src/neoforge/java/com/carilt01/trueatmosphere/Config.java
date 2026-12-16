@@ -24,20 +24,20 @@ public class Config {
             .defineInRange("minimumStarSize", 0.15, 0, 10);
 
     public static final ModConfigSpec.EnumValue<SkyMode> SKY_MODE = BUILDER
-            .comment("Choose rendering geometry mode. QUAD (Fastest) renders one full quad for the sky. DOME renders a dome to cover the sky. VANILLA renders the vanilla sky.")
+            .comment("Choose rendering geometry mode. QUAD (Fastest) renders one full quad for the sky. DOME renders a dome to cover the sky. VANILLA renders the vanilla sky. COMPAT might help with mod compatibility.")
             .defineEnum("skyMode", SkyMode.QUAD);
 
     public static final ModConfigSpec.BooleanValue BETTER_CLOUDS_TINT = BUILDER
-            .comment("Experimental: Tint clouds from Better Clouds with this mod's prebaked data")
+            .comment("Experimental: Tint clouds from Better Clouds with prebaked data. Makes the clouds look less ugly.")
             .define("betterCloudsTint", false);
 
     public static final ModConfigSpec.BooleanValue WORLD_LIGHT_TINT = BUILDER
-            .comment("Experimental: tint the world's sky light with the colour of the baked sky")
-            .define("worldLightTint", false);
+            .comment("Experimental: tint the world's sky light with the color of the baked sky. This makes the world look nicer and prettier.")
+            .define("worldLightTint", true);
 
     public static final ModConfigSpec.DoubleValue WORLD_LIGHT_STRENGTH = BUILDER
-            .comment("How far the sky light moves towards that colour: 0 is white, 1 is the exact baked colour, 2 a stronger push that keeps the hue.")
-            .defineInRange("worldLightStrength", 1.5, 0.0, 2.0);
+            .comment("Strength of the world tint")
+            .defineInRange("worldLightStrength", 0.25, 0.0, 1.0); // DO NOT TOUCH DEFAULT: USE 0.25
 
     static final ModConfigSpec SPEC = BUILDER.build();
 

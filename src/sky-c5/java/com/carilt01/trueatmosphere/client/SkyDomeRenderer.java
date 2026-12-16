@@ -75,7 +75,10 @@ public final class SkyDomeRenderer implements AutoCloseable {
     private final GpuBuffer[] slots = new GpuBuffer[2];
     private final int[] slotIndexCount = new int[2];
     private final int[] slotStep = {-1, -1};
-    private final int[] slotVariant = {-1, -1};
+    private final float[] weights = new float[SkyLut.VARIANTS.length];
+    private final float[] uploadedWeights = new float[SkyLut.VARIANTS.length];
+    private final float[] blended;
+    private boolean uploadedWeightsValid;
     private final GpuTexture[] textures = new GpuTexture[2];
 
     private GpuBuffer screenQuad;
@@ -96,7 +99,6 @@ public final class SkyDomeRenderer implements AutoCloseable {
     private long uploadCount;
     private long frames;
 
-    private int variant;
     private int currentStep;
     private int nextStep;
     private float blend;
@@ -109,6 +111,7 @@ public final class SkyDomeRenderer implements AutoCloseable {
         this.rows = this.base.altitudeSamples;
         this.columns = this.base.azimuthSamples;
         this.paddedColumns = this.columns + 1;
+        this.blended = new float[this.base.stepFloats()];
         instance = this;
     }
 
@@ -224,12 +227,7 @@ public final class SkyDomeRenderer implements AutoCloseable {
     }
 
     private void select(ClientLevel level, float partialTick) {
-        float rain = Mth.clamp(level.getRainLevel(partialTick), 0.0F, 1.0F);
-        float thunder = Math.min(Mth.clamp(level.getThunderLevel(partialTick), 0.0F, 1.0F), rain);
-        float clear = 1.0F - rain;
-        float wet = rain * (1.0F - thunder);
-
-        this.variant = thunder >= wet && thunder >= clear ? 2 : (wet >= clear ? 1 : 0);
+        WeatherBlend.weights(level, partialTick, this.weights);
 
         float wrapped = sunAngle(level, partialTick) % 360.0F;
         int steps = this.base.sunSteps;
@@ -346,75 +344,78 @@ public final class SkyDomeRenderer implements AutoCloseable {
             }
         }
         Arrays.fill(this.slotStep, -1);
-        Arrays.fill(this.slotVariant, -1);
+        this.uploadedWeightsValid = false;
         this.gpuMode = null;
     }
 
-    private int findSlot(int variantIndex, int step) {
+    private int findSlot(int step) {
         for (int i = 0; i < 2; i++) {
-            if (this.slotVariant[i] == variantIndex && this.slotStep[i] == step) {
+            if (this.slotStep[i] == step) {
                 return i;
             }
         }
         return -1;
     }
 
-    private int staleSlot(int keepStep) {
-        for (int i = 0; i < 2; i++) {
-            if (this.slotStep[i] != keepStep) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
     private void sync(SkyMode mode) {
         ensureGpu(mode);
 
-        int current = findSlot(this.variant, this.currentStep);
-        if (current < 0) {
-            current = staleSlot(this.nextStep);
-            upload(mode, current, this.variant, this.currentStep);
+        boolean weatherChanged = !this.uploadedWeightsValid;
+        if (!weatherChanged) {
+            for (int i = 0; i < this.weights.length; i++) {
+                if (Math.abs(this.weights[i] - this.uploadedWeights[i]) > 0.002F) {
+                    weatherChanged = true;
+                    break;
+                }
+            }
+        }
+        if (weatherChanged) {
+            System.arraycopy(this.weights, 0, this.uploadedWeights, 0, this.weights.length);
+            Arrays.fill(this.slotStep, -1);
+            this.uploadedWeightsValid = true;
         }
 
-        int next = findSlot(this.variant, this.nextStep);
+        int current = findSlot(this.currentStep);
+        if (current < 0) {
+            current = this.slotStep[0] == this.nextStep ? 1 : 0;
+            upload(mode, current, this.currentStep);
+        }
+
+        int next = findSlot(this.nextStep);
         if (next < 0) {
-            next = staleSlot(this.currentStep);
-            upload(mode, next, this.variant, this.nextStep);
+            next = current == 0 ? 1 : 0;
+            upload(mode, next, this.nextStep);
         }
 
         this.current = current;
         this.next = next;
     }
 
-    private void upload(SkyMode mode, int slot, int variantIndex, int step) {
+    private void upload(SkyMode mode, int slot, int step) {
         long started = System.nanoTime();
-        SkyLut lut = this.variants[variantIndex];
+        SkyLut.blendStep(this.variants, this.uploadedWeights, step, this.blended);
         if (mode == SkyMode.DOME) {
             if (this.slots[slot] != null) {
                 this.slots[slot].close();
                 this.slots[slot] = null;
             }
-            uploadDome(lut, step, slot);
+            uploadDome(this.blended, slot);
         } else {
-            uploadTable(lut, step, slot);
+            uploadTable(this.blended, slot);
         }
         this.uploadNanos += System.nanoTime() - started;
         this.uploadCount++;
 
         this.slotStep[slot] = step;
-        this.slotVariant[slot] = variantIndex;
         this.uploads++;
     }
 
-    private void uploadDome(SkyLut lut, int step, int slot) {
+    private void uploadDome(float[] table, int slot) {
         int quads = (this.rows - 1) * this.columns;
         int bytesPerVertex = DefaultVertexFormat.POSITION_COLOR.getVertexSize();
         try (ByteBufferBuilder bytes = new ByteBufferBuilder(quads * 4 * bytesPerVertex)) {
             BufferBuilder builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS,
                     DefaultVertexFormat.POSITION_COLOR);
-            float[] table = lut.display();
-            int offset = lut.stepOffset(step);
 
             for (int row = 0; row < this.rows - 1; row++) {
                 float mu0 = 2.0F * row / (this.rows - 1) - 1.0F;
@@ -427,10 +428,10 @@ public final class SkyDomeRenderer implements AutoCloseable {
                     float az0 = (float) (Math.PI * 2.0 * column / this.columns);
                     float az1 = (float) (Math.PI * 2.0 * (column + 1) / this.columns);
 
-                    vertex(builder, table, offset, row, column, az0, cos0, mu0);
-                    vertex(builder, table, offset, row, nextColumn, az1, cos0, mu0);
-                    vertex(builder, table, offset, row + 1, nextColumn, az1, cos1, mu1);
-                    vertex(builder, table, offset, row + 1, column, az0, cos1, mu1);
+                    vertex(builder, table, row, column, az0, cos0, mu0);
+                    vertex(builder, table, row, nextColumn, az1, cos0, mu0);
+                    vertex(builder, table, row + 1, nextColumn, az1, cos1, mu1);
+                    vertex(builder, table, row + 1, column, az0, cos1, mu1);
                 }
             }
 
@@ -443,24 +444,21 @@ public final class SkyDomeRenderer implements AutoCloseable {
         }
     }
 
-    private void vertex(BufferBuilder builder, float[] table, int offset, int row, int column,
+    private void vertex(BufferBuilder builder, float[] table, int row, int column,
             float azimuth, float cosAltitude, float mu) {
         float x = (float) (cosAltitude * Mth.cos(azimuth) * SKY_RADIUS);
         float y = (float) (mu * SKY_RADIUS);
         float z = (float) (cosAltitude * Mth.sin(azimuth) * SKY_RADIUS);
-        int i = offset + (row * this.columns + column) * 3;
+        int i = (row * this.columns + column) * 3;
 
         builder.addVertex(x, y, z)
                 .setColor(encode8(table[i]), encode8(table[i + 1]), encode8(table[i + 2]), 255);
     }
 
-    private void uploadTable(SkyLut lut, int step, int slot) {
-        float[] table = lut.display();
-        int offset = lut.stepOffset(step);
-
+    private void uploadTable(float[] table, int slot) {
         try (NativeImage image = new NativeImage(NativeImage.Format.RGBA, this.paddedColumns, this.rows, false)) {
             for (int row = 0; row < this.rows; row++) {
-                int rowStart = offset + row * this.columns * 3;
+                int rowStart = row * this.columns * 3;
                 for (int column = 0; column < this.paddedColumns; column++) {
                     int i = rowStart + (column == this.columns ? 0 : column * 3);
                     int r = encode8(table[i]);
@@ -564,7 +562,7 @@ public final class SkyDomeRenderer implements AutoCloseable {
     }
 
     private void drawCelestial(ClientLevel level, float partialTick, GpuTexture color, GpuTexture depth) {
-        if (vanillaCelestial) {
+        if (vanillaCelestial || SkyDomeRenderer.mode() == SkyMode.COMPAT) {
             return;
         }
         float timeOfDay = level.getTimeOfDay(partialTick);
@@ -671,8 +669,7 @@ public final class SkyDomeRenderer implements AutoCloseable {
             return false;
         }
         select(level, partialTick);
-        SkyLut lut = this.variants[this.variant];
-        lut.sample(dirX, 0.02F, dirZ, this.currentStep, this.nextStep, this.blend, out);
+        SkyLut.blendSample(this.variants, this.weights, dirX, 0.02F, dirZ, this.currentStep, this.nextStep, this.blend, out);
         for (int i = 0; i < 3; i++) {
             out[i] = srgbEncode(Mth.clamp(out[i], 0.0F, 1.0F));
         }

@@ -40,7 +40,5 @@ config="trueatmosphere.compat.mixins.json"
 config="trueatmosphere.light.mixins.json"
 #?}
 
-#? if mc >= 1.21.9 {
 [[mixins]]
 config="trueatmosphere.sky.mixins.json"
-#?}

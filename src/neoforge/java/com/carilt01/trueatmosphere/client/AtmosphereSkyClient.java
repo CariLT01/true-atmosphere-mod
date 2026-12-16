@@ -19,12 +19,14 @@ import net.minecraft.Util;
 //?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-//? if mc >= 1.21.9 {
 import net.minecraft.world.level.Level;
-//?} else {
+//? if mc < 1.21.9 {
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 //?}
 import net.minecraft.world.level.material.FogType;
+//? if mc < 1.21.6 {
+import net.minecraft.client.renderer.FogRenderer;
+//?}
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 //? if mc < 1.21.9 {
@@ -82,6 +84,7 @@ public final class AtmosphereSkyClient {
 
         NeoForge.EVENT_BUS.addListener(AtmosphereSkyClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(AtmosphereSkyClient::onComputeFogColor);
+        NeoForge.EVENT_BUS.addListener(AtmosphereSkyClient::onRenderFog);
         //? if mc < 1.21.9 {
         NeoForge.EVENT_BUS.addListener(AtmosphereSkyClient::onAfterSky);
         //?}
@@ -181,6 +184,9 @@ public final class AtmosphereSkyClient {
     //?}
 
     private static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
+        if (IrisCompat.shadersInUse()) {
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         SkyDomeRenderer sky = renderer;
@@ -217,5 +223,40 @@ public final class AtmosphereSkyClient {
         event.setRed(color[0]);
         event.setGreen(color[1]);
         event.setBlue(color[2]);
+    }
+
+    // Rain and thunder fade the fog start toward the camera with the weather
+    // wetness.  The vanilla value is recomputed every frame, so doing nothing
+    // when clear leaves it untouched without storing a copy.
+    private static void onRenderFog(ViewportEvent.RenderFog event) {
+        if (IrisCompat.shadersInUse()) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientLevel level = minecraft.level;
+        if (level == null || level.dimension() != Level.OVERWORLD) {
+            return;
+        }
+        //? if mc >= 1.21.6 {
+        if (event.getType() != FogType.ATMOSPHERIC) {
+            return;
+        }
+        //?} else {
+        if (event.getMode() != FogRenderer.FogMode.FOG_TERRAIN || event.getType() != FogType.NONE) {
+            return;
+        }
+        //?}
+        float wet = WeatherBlend.wetness(level, (float) event.getPartialTick());
+        if (wet <= 0.0F) {
+            return;
+        }
+        float scale = 1.0F - wet;
+        //? if mc >= 1.21.6 {
+        event.setNearPlaneDistance(event.getNearPlaneDistance() * scale);
+        event.getFogData().renderDistanceStart *= scale;
+        //?} else {
+        event.setNearPlaneDistance(event.getNearPlaneDistance() * scale);
+        event.setCanceled(true);
+        //?}
     }
 }

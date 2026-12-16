@@ -6,7 +6,9 @@ public enum SkyMode {
 
     QUAD,
 
-    VANILLA;
+    VANILLA,
+
+    COMPAT;
 
     public static SkyMode byName(String name) {
         if (name != null) {

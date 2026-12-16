@@ -90,7 +90,7 @@ final class SkyConfig {
             AtmosphereSettings.minimumStarSize = clamp(root.get("minimumStarSize").getAsFloat(), 0.0F, 10.0F);
             AtmosphereSettings.betterCloudsTint = root.get("betterCloudsTint").getAsBoolean();
             AtmosphereSettings.worldLightTint = root.get("worldLightTint").getAsBoolean();
-            AtmosphereSettings.worldLightStrength = clamp(root.get("worldLightStrength").getAsFloat(), 0.0F, 2.0F);
+            AtmosphereSettings.worldLightStrength = clamp(root.get("worldLightStrength").getAsFloat(), 0.0F, 1.0F);
         } catch (RuntimeException e) {
             ModInfo.LOGGER.warn("Malformed config value, keeping the defaults", e);
         }

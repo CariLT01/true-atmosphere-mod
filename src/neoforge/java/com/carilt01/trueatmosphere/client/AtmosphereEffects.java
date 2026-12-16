@@ -21,6 +21,10 @@ public final class AtmosphereEffects extends DimensionSpecialEffects.OverworldEf
             //?}
             Runnable setupFog) {
 
+        if (IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT) {
+            return false;
+        }
+
         SkyBench.beginSkyStage();
 
         if (SkyDomeRenderer.mode() == SkyMode.VANILLA) {
@@ -50,6 +54,10 @@ public final class AtmosphereEffects extends DimensionSpecialEffects.OverworldEf
     @Override
     public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix,
             Camera camera, Runnable setupFog) {
+
+        if (IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT) {
+            return false;
+        }
 
         SkyBench.beginSkyStage();
 

@@ -1,7 +1,9 @@
 package com.carilt01.trueatmosphere.mixin;
 
 //? if mc >= 1.21.2 {
+import com.carilt01.trueatmosphere.SkyMode;
 import com.carilt01.trueatmosphere.client.CelestialSizes;
+import com.carilt01.trueatmosphere.client.IrisCompat;
 import com.carilt01.trueatmosphere.client.SkyBench;
 import com.carilt01.trueatmosphere.client.SkyDomeRenderer;
 
@@ -59,13 +61,19 @@ import net.minecraft.client.renderer.state.level.SkyRenderState;
 
 @Mixin(SkyRenderer.class)
 public abstract class SkyRendererMixin {
+    private static boolean compatSky() {
+        SkyDomeRenderer renderer = SkyDomeRenderer.instance;
+        return !IrisCompat.shadersInUse() && SkyDomeRenderer.mode() == SkyMode.COMPAT && renderer != null
+                && renderer.isReady() && Minecraft.getInstance().level != null;
+    }
+
     //? if mc >= 1.21.2 && mc < 1.21.5 {
 
     @Inject(method = "renderSkyDisc", at = @At("HEAD"), cancellable = true)
     private void trueatmosphere$replaceSky(CallbackInfo info) {
         ClientLevel level = Minecraft.getInstance().level;
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        if (level == null || renderer == null || !renderer.isReady()) {
+        if (IrisCompat.shadersInUse() || level == null || renderer == null || !renderer.isReady()) {
             return;
         }
 
@@ -91,7 +99,7 @@ public abstract class SkyRendererMixin {
 
     @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
     private void trueatmosphere$skipSunrise(CallbackInfo info) {
-        if (skyReplaced()) {
+        if (skyReplaced() || compatSky()) {
             info.cancel();
         }
     }
@@ -105,7 +113,8 @@ public abstract class SkyRendererMixin {
 
     private static boolean skyReplaced() {
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        return renderer != null && renderer.isReady() && Minecraft.getInstance().level != null;
+        return !IrisCompat.shadersInUse() && SkyDomeRenderer.mode() != SkyMode.COMPAT && renderer != null
+                && renderer.isReady() && Minecraft.getInstance().level != null;
     }
 
     private static float partialTick() {
@@ -117,7 +126,7 @@ public abstract class SkyRendererMixin {
     private void trueatmosphere$replaceSky(float red, float green, float blue, CallbackInfo info) {
         ClientLevel level = Minecraft.getInstance().level;
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        if (level == null || renderer == null || !renderer.isReady()) {
+        if (IrisCompat.shadersInUse() || level == null || renderer == null || !renderer.isReady()) {
             return;
         }
 
@@ -132,7 +141,7 @@ public abstract class SkyRendererMixin {
 
     @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
     private void trueatmosphere$skipSunrise(CallbackInfo info) {
-        if (skyReplaced()) {
+        if (skyReplaced() || compatSky()) {
             info.cancel();
         }
     }
@@ -157,17 +166,20 @@ public abstract class SkyRendererMixin {
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.15F))
     private float trueatmosphere$smallerStarMinimum(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.1F))
     private float trueatmosphere$smallerStarVariation(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
 
     private static boolean skyReplaced() {
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        return renderer != null && renderer.isReady() && Minecraft.getInstance().level != null;
+        return !IrisCompat.shadersInUse() && SkyDomeRenderer.mode() != SkyMode.COMPAT && renderer != null
+                && renderer.isReady() && Minecraft.getInstance().level != null;
     }
 
     private static float partialTick() {
@@ -179,7 +191,7 @@ public abstract class SkyRendererMixin {
     private void trueatmosphere$replaceSky(CallbackInfo info) {
         ClientLevel level = Minecraft.getInstance().level;
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        if (level == null || renderer == null || !renderer.isReady()) {
+        if (IrisCompat.shadersInUse() || level == null || renderer == null || !renderer.isReady()) {
             return;
         }
 
@@ -209,7 +221,7 @@ public abstract class SkyRendererMixin {
             MultiBufferSource.BufferSource buffers,
             //?}
             float timeOfDay, int color, CallbackInfo info) {
-        if (skyReplaced()) {
+        if (skyReplaced() || compatSky()) {
             info.cancel();
         }
     }
@@ -223,7 +235,8 @@ public abstract class SkyRendererMixin {
 
     private static boolean skyReplaced() {
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        return renderer != null && renderer.isReady() && Minecraft.getInstance().level != null;
+        return !IrisCompat.shadersInUse() && SkyDomeRenderer.mode() != SkyMode.COMPAT && renderer != null
+                && renderer.isReady() && Minecraft.getInstance().level != null;
     }
 
     private static float partialTick() {
@@ -241,7 +254,7 @@ public abstract class SkyRendererMixin {
     private void trueatmosphere$replaceSky(int skyColor, CallbackInfo info) {
         ClientLevel level = Minecraft.getInstance().level;
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        if (level == null || renderer == null || !renderer.isReady()) {
+        if (IrisCompat.shadersInUse() || level == null || renderer == null || !renderer.isReady()) {
             return;
         }
 
@@ -263,15 +276,25 @@ public abstract class SkyRendererMixin {
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.15F))
     private float trueatmosphere$smallerStarMinimum(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.1F))
     private float trueatmosphere$smallerStarVariation(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
 
     //?} else if mc >= 26.1 && mc < 26.3 {
+
+    @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
+    private void trueatmosphere$skipSunriseGlow(PoseStack pose, float sunAngle, int sunriseColor,
+            CallbackInfo info) {
+        if (compatSky()) {
+            info.cancel();
+        }
+    }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void trueatmosphere$recordSkyState(ClientLevel level, float partialTick,
@@ -283,7 +306,7 @@ public abstract class SkyRendererMixin {
     private void trueatmosphere$replaceSky(int skyColor, CallbackInfo info) {
         ClientLevel level = Minecraft.getInstance().level;
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        if (level == null || renderer == null || !renderer.isReady()) {
+        if (IrisCompat.shadersInUse() || level == null || renderer == null || !renderer.isReady()) {
             return;
         }
 
@@ -300,15 +323,6 @@ public abstract class SkyRendererMixin {
         info.cancel();
     }
 
-    @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
-    private void trueatmosphere$skipSunriseGlow(PoseStack pose, float sunAngle, int sunriseColor,
-            CallbackInfo info) {
-        SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        if (renderer != null && renderer.isReady() && Minecraft.getInstance().level != null) {
-            info.cancel();
-        }
-    }
-
     @Redirect(method = "renderSun", at = @At(value = "INVOKE",
             target = "Lorg/joml/Matrix4fStack;scale(FFF)Lorg/joml/Matrix4f;"))
     private Matrix4f trueatmosphere$halfSizeSun(Matrix4fStack stack, float x, float y, float z) {
@@ -318,12 +332,14 @@ public abstract class SkyRendererMixin {
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.15F))
     private float trueatmosphere$smallerStarMinimum(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.1F))
     private float trueatmosphere$smallerStarVariation(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
     //?} else {
 
@@ -338,6 +354,9 @@ public abstract class SkyRendererMixin {
     private void trueatmosphere$prepareSky(GpuBufferSlice skyFog, SkyRenderState state, CallbackInfo info) {
         ClientLevel level = Minecraft.getInstance().level;
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
+        if (IrisCompat.shadersInUse()) {
+            return;
+        }
         if (level == null || renderer == null) {
             return;
         }
@@ -347,7 +366,7 @@ public abstract class SkyRendererMixin {
     @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
     private void trueatmosphere$skipSunriseGlow(RenderPass pass, PoseStack pose, float sunAngle,
             Vector4fc sunriseAndSunsetColor, CallbackInfo info) {
-        if (skyReplaced()) {
+        if (skyReplaced() || compatSky()) {
             info.cancel();
         }
     }
@@ -356,7 +375,7 @@ public abstract class SkyRendererMixin {
     private void trueatmosphere$replaceSky(RenderPass pass, Vector3fc skyColor, CallbackInfo info) {
         ClientLevel level = Minecraft.getInstance().level;
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        if (level == null || renderer == null || !renderer.isReady()) {
+        if (IrisCompat.shadersInUse() || level == null || renderer == null || !renderer.isReady()) {
             return;
         }
 
@@ -378,24 +397,28 @@ public abstract class SkyRendererMixin {
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.15F))
     private float trueatmosphere$smallerStarMinimum(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
 
     @ModifyConstant(method = "buildStars", constant = @Constant(floatValue = 0.1F))
     private float trueatmosphere$smallerStarVariation(float size) {
-        return size * CelestialSizes.STAR_SCALE;
+        return IrisCompat.shadersInUse() || SkyDomeRenderer.mode() == SkyMode.COMPAT
+                ? size : size * CelestialSizes.STAR_SCALE;
     }
 
     private static boolean skyReplaced() {
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        return renderer != null && renderer.isReady() && Minecraft.getInstance().level != null;
+        return !IrisCompat.shadersInUse() && SkyDomeRenderer.mode() != SkyMode.COMPAT && renderer != null
+                && renderer.isReady() && Minecraft.getInstance().level != null;
     }
     //?}
 
     //? if mc >= 1.21.5 {
     private static boolean trueatmosphere$ownsSky() {
         SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-        return renderer != null && renderer.isReady() && Minecraft.getInstance().level != null;
+        return !IrisCompat.shadersInUse() && SkyDomeRenderer.mode() != SkyMode.COMPAT && renderer != null
+                && renderer.isReady() && Minecraft.getInstance().level != null;
     }
     //?}
 }

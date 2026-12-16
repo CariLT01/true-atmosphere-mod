@@ -110,7 +110,8 @@ public final class CloudBaseTint {
     }
 
     private static boolean enabled() {
-        return AtmosphereSettings.betterCloudsTint && AtmosphereSettings.skyMode != SkyMode.VANILLA;
+        return AtmosphereSettings.betterCloudsTint && AtmosphereSettings.skyMode != SkyMode.VANILLA
+                && !IrisCompat.shadersInUse();
     }
 
     public static void tick(Minecraft minecraft) {

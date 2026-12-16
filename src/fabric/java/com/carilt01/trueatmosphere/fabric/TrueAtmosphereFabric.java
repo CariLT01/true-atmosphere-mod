@@ -18,11 +18,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.DimensionRenderingRegistry;
-import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.Level;
 //?}
 
 //? if mc >= 1.21.11 {
@@ -64,15 +61,6 @@ public final class TrueAtmosphereFabric implements ClientModInitializer {
             });
         });
 
-        DimensionRenderingRegistry.registerSkyRenderer(Level.OVERWORLD, context -> {
-            SkyDomeRenderer renderer = SkyDomeRenderer.instance;
-            if (renderer == null || !renderer.isReady()) {
-                return;
-            }
-            renderer.render(context.world(), context.positionMatrix(), context.projectionMatrix(),
-                    context.tickCounter().getGameTimeDeltaPartialTick(false),
-                    FogRenderer::setupNoFog);
-        });
         //?}
 
         //? if mc == 1.21.5 {

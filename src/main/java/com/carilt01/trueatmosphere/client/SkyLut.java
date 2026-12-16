@@ -110,7 +110,7 @@ public final class SkyLut {
         return step * stepFloats();
     }
 
-    public void lightColour(int step, int nextStep, float blend, float[] out) {
+    public void rawLight(int step, int nextStep, float blend, float[] out) {
         int a = step * 3;
         int b = nextStep * 3;
         if (this.light.length < Math.max(a, b) + 3) {
@@ -122,9 +122,6 @@ public final class SkyLut {
         out[0] = Mth.lerp(blend, this.light[a], this.light[b]);
         out[1] = Mth.lerp(blend, this.light[a + 1], this.light[b + 1]);
         out[2] = Mth.lerp(blend, this.light[a + 2], this.light[b + 2]);
-        for (int i = 0; i < 3; i++) {
-            out[i] = this.lightReference[i] > 0.0F ? out[i] / this.lightReference[i] : 1.0F;
-        }
     }
 
     public float lightPeak(int step, int nextStep, float blend) {
@@ -139,11 +136,91 @@ public final class SkyLut {
         return Math.max(red, Math.max(green, blue));
     }
 
+    public float referenceChannel(int channel) {
+        if (channel < 0 || channel >= 3 || this.lightReference.length < 3) {
+            return 0.0F;
+        }
+        return this.lightReference[channel];
+    }
+
     public float referencePeak() {
         if (this.lightReference.length < 3) {
             return 0.0F;
         }
         return Math.max(this.lightReference[0], Math.max(this.lightReference[1], this.lightReference[2]));
+    }
+
+    public static void blendStep(SkyLut[] tables, float[] weights, int step, float[] out) {
+        int slice = tables[0].stepFloats();
+        for (int i = 0; i < slice; i++) {
+            out[i] = 0.0F;
+        }
+        for (int t = 0; t < tables.length && t < weights.length; t++) {
+            float weight = weights[t];
+            if (weight <= 1.0E-4F) {
+                continue;
+            }
+            float[] display = tables[t].display;
+            int offset = tables[t].stepOffset(step);
+            for (int i = 0; i < slice; i++) {
+                out[i] += display[offset + i] * weight;
+            }
+        }
+    }
+
+    public static void blendSample(SkyLut[] tables, float[] weights, float dirX, float dirY, float dirZ,
+            int step, int nextStep, float blend, float[] out) {
+        SkyLut base = tables[0];
+        int columns = base.azimuthSamples;
+        int rows = base.altitudeSamples;
+        float u = (float) (Math.atan2(dirZ, dirX) / (Math.PI * 2.0));
+        if (u < 0.0F) {
+            u += 1.0F;
+        }
+        float fu = u * columns;
+        float fv = (Mth.clamp(dirY, -1.0F, 1.0F) * 0.5F + 0.5F) * (rows - 1);
+        int x0 = (int) Math.floor(fu) % columns;
+        int x1 = (x0 + 1) % columns;
+        int y0 = Mth.clamp((int) Math.floor(fv), 0, rows - 1);
+        int y1 = Math.min(y0 + 1, rows - 1);
+        float tx = fu - (float) Math.floor(fu);
+        float ty = fv - y0;
+
+        float a0 = 0.0F;
+        float a1 = 0.0F;
+        float a2 = 0.0F;
+        float b0 = 0.0F;
+        float b1 = 0.0F;
+        float b2 = 0.0F;
+
+        for (int t = 0; t < tables.length && t < weights.length; t++) {
+            float weight = weights[t];
+            if (weight <= 1.0E-4F) {
+                continue;
+            }
+            SkyLut table = tables[t];
+            int baseA = table.stepOffset(step);
+            int baseB = table.stepOffset(nextStep);
+            float[] display = table.display;
+            for (int corner = 0; corner < 4; corner++) {
+                int x = (corner & 1) == 0 ? x0 : x1;
+                int y = (corner & 2) == 0 ? y0 : y1;
+                float wx = (corner & 1) == 0 ? 1.0F - tx : tx;
+                float wy = (corner & 2) == 0 ? 1.0F - ty : ty;
+                float w = wx * wy * weight;
+                int i = (y * columns + x) * 3;
+                a0 += display[baseA + i] * w;
+                a1 += display[baseA + i + 1] * w;
+                a2 += display[baseA + i + 2] * w;
+                b0 += display[baseB + i] * w;
+                b1 += display[baseB + i + 1] * w;
+                b2 += display[baseB + i + 2] * w;
+            }
+        }
+
+        out[0] = Mth.lerp(blend, a0, b0);
+        out[1] = Mth.lerp(blend, a1, b1);
+        out[2] = Mth.lerp(blend, a2, b2);
     }
 
     public void sample(float dirX, float dirY, float dirZ, int step, int nextStep, float blend, float[] out) {

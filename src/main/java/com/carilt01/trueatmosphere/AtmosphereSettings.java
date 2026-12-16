@@ -8,7 +8,7 @@ public final class AtmosphereSettings {
 
     public static volatile boolean worldLightTint = true;
 
-    public static volatile float worldLightStrength = 0.5F;
+    public static volatile float worldLightStrength = 0.25F; // DO NOT TOUCH DEFAULT: USE 0.25
 
     public static volatile int starCount = 1500;
     public static volatile float starSizeVariation = 0.1F;
