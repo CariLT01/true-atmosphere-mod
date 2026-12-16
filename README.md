@@ -19,7 +19,7 @@ Techniques include but not limited to multi-scattering.
 **Known issues**:
  - The sun turns into a "giant white blob". Appears to be realistic with the
     current sun size but does not look good.
- - The horizontal band in the middle
+ - Whatever is under the horizon (most shaders hide this with fog but that's not possible or in the scope of what this mod is supposed to do). (This is not an issue in real life since you can't see below the horizon, and you also won't be able to in Minecraft if you use an LOD mod like Distant Horizons).
 
 ## License
 
